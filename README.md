@@ -1,5 +1,7 @@
 # rujuknote
 
+![RujukNote](docs/screenshot.png)
+
 A referral handover note that a village midwife writes on a phone and sends to the receiving hospital.
 
 ## Problem

@@ -23,7 +23,7 @@ T _read<T>(Map<String, dynamic> json, String key) {
   if (!json.containsKey(key) || value is! T) {
     throw FormatException('Missing or invalid field "$key"');
   }
-  return value as T;
+  return value;
 }
 
 T _readEnum<T extends Enum>(Map<String, dynamic> json, String key, List<T> values) {
