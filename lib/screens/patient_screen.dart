@@ -180,7 +180,7 @@ class _PatientScreenState extends State<PatientScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppTokens.danger.withOpacity(0.12),
+                    color: AppTokens.danger.withValues(alpha: 0.12),
                     borderRadius: AppTokens.radius,
                   ),
                   child: const Row(

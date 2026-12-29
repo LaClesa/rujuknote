@@ -272,7 +272,7 @@ class _IssuesPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppTokens.warning.withOpacity(0.12),
+          color: AppTokens.warning.withValues(alpha: 0.12),
           border: Border.all(color: AppTokens.warning),
           borderRadius: AppTokens.radius,
         ),
@@ -386,7 +386,7 @@ class _OutcomeBanner extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
+            color: color.withValues(alpha: 0.12),
             borderRadius: AppTokens.radius,
           ),
           child: Row(

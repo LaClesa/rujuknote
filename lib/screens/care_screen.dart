@@ -391,7 +391,7 @@ class _CareScreenState extends State<CareScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
-                              color: AppTokens.warning.withOpacity(0.12),
+                              color: AppTokens.warning.withValues(alpha: 0.12),
                               borderRadius: AppTokens.radius,
                             ),
                             child: const Row(
@@ -530,7 +530,7 @@ class _CareScreenState extends State<CareScreen> {
 Widget _pill({required IconData icon, required String label, required Color color}) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: AppTokens.radius,
       ),
       child: Row(

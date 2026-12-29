@@ -322,7 +322,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = !enabled
-        ? AppTokens.muted.withOpacity(0.4)
+        ? AppTokens.muted.withValues(alpha: 0.4)
         : selected
             ? AppTokens.accent
             : AppTokens.muted;

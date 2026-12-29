@@ -83,7 +83,7 @@ class _StorageErrorApp extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: AppTokens.danger.withOpacity(0.12),
+                                color: AppTokens.danger.withValues(alpha: 0.12),
                                 borderRadius: AppTokens.radius,
                               ),
                               child: Row(
