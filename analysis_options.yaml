@@ -1,0 +1,18 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  language:
+    # Stored JSON is untrusted: every dynamic value must be checked before use.
+    strict-casts: true
+    strict-raw-types: true
+  exclude:
+    - build/**
+    - dist/**
+    - node_modules/**
+
+linter:
+  rules:
+    # A dropped Future here can mean a lost autosave or an unreported save error.
+    - unawaited_futures
+    - cancel_subscriptions
+    - prefer_final_locals
