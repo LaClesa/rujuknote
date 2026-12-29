@@ -4,18 +4,73 @@ import '../data/referral_store.dart';
 import '../models/referral.dart';
 
 abstract final class AppTokens {
-  static const Color background = Color(0xFFF6F6F2);
+  static const Color background = Color(0xFFF3F6F4);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFF858C89);
-  static const Color text = Color(0xFF151918);
-  static const Color muted = Color(0xFF4A524F);
-  static const Color accent = Color(0xFF0B5D55);
-  // These apply only if declared under flutter.fonts in pubspec.yaml;
-  // otherwise the platform font is used.
-  static const String fontBody = 'Atkinson Hyperlegible';
+  static const Color border = Color(0xFFD8DEDA);
+  static const Color text = Color(0xFF16211C);
+  static const Color muted = Color(0xFF5B6B62);
+  static const Color accent = Color(0xFF0C7C66);
+  static const Color onAccent = Color(0xFFFFFFFF);
+  static const Color success = Color(0xFF1F8A4C);
+  static const Color warning = Color(0xFFB2560B);
+  static const Color danger = Color(0xFFC0392B);
+
+  // Named fonts are not bundled (see pubspec.yaml), so TextStyle falls back to
+  // the platform default when a device does not already provide them.
+  static const String fontDisplay = 'Manrope';
+  static const String fontBody = 'Inter';
   static const String fontMono = 'IBM Plex Mono';
-  static const BorderRadius radius = BorderRadius.all(Radius.circular(4));
+
+  static const BorderRadius radius = BorderRadius.all(Radius.circular(10));
   static const double touchTarget = 56;
+  static const double space = 8;
+}
+
+enum _StatusTone { success, warning, danger }
+
+/// A tinted pill: the tone colour at ~12% opacity behind an icon and a word.
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.icon, required this.label, required this.tone});
+
+  final IconData icon;
+  final String label;
+  final _StatusTone tone;
+
+  Color get _color => switch (tone) {
+        _StatusTone.success => AppTokens.success,
+        _StatusTone.warning => AppTokens.warning,
+        _StatusTone.danger => AppTokens.danger,
+      };
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.space * 2,
+          vertical: AppTokens.space,
+        ),
+        decoration: BoxDecoration(
+          color: _color.withOpacity(0.12),
+          borderRadius: AppTokens.radius,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: _color),
+            const SizedBox(width: AppTokens.space),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: AppTokens.fontBody,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _color,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class BigButton extends StatelessWidget {
@@ -25,6 +80,7 @@ class BigButton extends StatelessWidget {
     required this.onPressed,
     this.secondary = false,
     this.expand = true,
+    this.icon,
   });
 
   final String label;
@@ -34,16 +90,29 @@ class BigButton extends StatelessWidget {
   /// Must be false inside a Row, which gives its children unbounded width.
   final bool expand;
 
+  /// Optional leading icon. Omitted by default so existing call sites are unaffected.
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
     const minimum = Size(AppTokens.touchTarget, AppTokens.touchTarget);
     const shape = RoundedRectangleBorder(borderRadius: AppTokens.radius);
-    const textStyle = TextStyle(
+    final textStyle = TextStyle(
       fontFamily: AppTokens.fontBody,
       fontSize: 18,
       fontWeight: FontWeight.w700,
     );
-    final child = Text(label, textAlign: TextAlign.center);
+    final label_ = icon == null
+        ? Text(label, textAlign: TextAlign.center)
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20),
+              const SizedBox(width: AppTokens.space),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
+            ],
+          );
     final Widget button = secondary
         ? OutlinedButton(
             onPressed: onPressed,
@@ -55,18 +124,18 @@ class BigButton extends StatelessWidget {
               shape: shape,
               textStyle: textStyle,
             ),
-            child: child,
+            child: label_,
           )
         : FilledButton(
             onPressed: onPressed,
             style: FilledButton.styleFrom(
               backgroundColor: AppTokens.accent,
-              foregroundColor: AppTokens.surface,
+              foregroundColor: AppTokens.onAccent,
               minimumSize: minimum,
               shape: shape,
               textStyle: textStyle,
             ),
-            child: child,
+            child: label_,
           );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
@@ -85,27 +154,38 @@ class SaveErrorBanner extends StatelessWidget {
           return Semantics(
             liveRegion: true,
             child: Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: AppTokens.space * 2),
+              padding: const EdgeInsets.all(AppTokens.space * 2),
               decoration: BoxDecoration(
                 color: AppTokens.surface,
-                border: Border.all(color: AppTokens.text, width: 3),
+                border: Border.all(color: AppTokens.danger, width: 1.5),
                 borderRadius: AppTokens.radius,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const _StatusBadge(
+                    icon: Icons.cloud_off,
+                    label: 'Not saved',
+                    tone: _StatusTone.danger,
+                  ),
+                  const SizedBox(height: AppTokens.space),
                   const Text(
-                    'NOT SAVED. Recent changes are only in memory and will be lost '
+                    'Recent changes are only in memory and will be lost '
                     'if the app closes.',
                     style: TextStyle(
+                      fontFamily: AppTokens.fontBody,
                       color: AppTokens.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  BigButton(label: 'Try saving again', onPressed: store.retryFailedWrites),
+                  const SizedBox(height: AppTokens.space * 2),
+                  BigButton(
+                    label: 'Try saving again',
+                    icon: Icons.refresh,
+                    onPressed: store.retryFailedWrites,
+                  ),
                 ],
               ),
             ),
@@ -128,26 +208,30 @@ class StepHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: AppTokens.space * 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Step $step of $totalSteps',
-              style: const TextStyle(
+              'STEP $step OF $totalSteps',
+              style: TextStyle(
                 color: AppTokens.muted,
                 fontFamily: AppTokens.fontMono,
-                fontSize: 14,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
               ),
             ),
+            const SizedBox(height: AppTokens.space),
             Semantics(
               header: true,
               child: Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
+                  fontFamily: AppTokens.fontDisplay,
                   color: AppTokens.text,
                   fontSize: 24,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -224,50 +308,86 @@ class TimePickerField extends StatelessWidget {
     final selected = value;
     final isFuture =
         selected != null && selected.compareTo(toLocalDateTime(DateTime.now())) > 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: AppTokens.muted, fontSize: 16)),
-        Text(
-          selected == null ? 'Time not known' : formatDisplayTime(selected),
-          style: const TextStyle(
-            color: AppTokens.text,
-            fontFamily: AppTokens.fontMono,
-            fontSize: 18,
-          ),
-        ),
-        if (isFuture)
-          const Text(
-            'This time is in the future. Check the date.',
-            style: TextStyle(color: AppTokens.text, fontWeight: FontWeight.w700),
-          ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            BigButton(
-              label: 'Now',
-              secondary: true,
-              expand: false,
-              onPressed: () => onChanged(toLocalDateTime(DateTime.now())),
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.space * 2),
+      decoration: BoxDecoration(
+        color: AppTokens.surface,
+        border: Border.all(color: AppTokens.border),
+        borderRadius: AppTokens.radius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTokens.fontBody,
+              color: AppTokens.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
-            BigButton(
-              label: 'Choose time',
-              secondary: true,
-              expand: false,
-              onPressed: () => _pick(context),
+          ),
+          const SizedBox(height: AppTokens.space),
+          Row(
+            children: [
+              Icon(
+                Icons.schedule,
+                size: 18,
+                color: selected == null ? AppTokens.muted : AppTokens.accent,
+              ),
+              const SizedBox(width: AppTokens.space),
+              Expanded(
+                child: Text(
+                  selected == null ? 'Time not known' : formatDisplayTime(selected),
+                  style: TextStyle(
+                    color: selected == null ? AppTokens.muted : AppTokens.text,
+                    fontFamily: selected == null ? AppTokens.fontBody : AppTokens.fontMono,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (isFuture) ...[
+            const SizedBox(height: AppTokens.space),
+            const _StatusBadge(
+              icon: Icons.warning_amber,
+              label: 'Future date, check this',
+              tone: _StatusTone.warning,
             ),
-            if (selected != null)
+          ],
+          const SizedBox(height: AppTokens.space * 2),
+          Wrap(
+            spacing: AppTokens.space,
+            runSpacing: AppTokens.space,
+            children: [
               BigButton(
-                label: 'Time not known',
+                label: 'Now',
+                icon: Icons.bolt,
                 secondary: true,
                 expand: false,
-                onPressed: () => onChanged(null),
+                onPressed: () => onChanged(toLocalDateTime(DateTime.now())),
               ),
-          ],
-        ),
-      ],
+              BigButton(
+                label: 'Choose time',
+                icon: Icons.edit_calendar_outlined,
+                secondary: true,
+                expand: false,
+                onPressed: () => _pick(context),
+              ),
+              if (selected != null)
+                BigButton(
+                  label: 'Time not known',
+                  icon: Icons.help_outline,
+                  secondary: true,
+                  expand: false,
+                  onPressed: () => onChanged(null),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

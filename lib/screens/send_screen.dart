@@ -43,7 +43,14 @@ class _SendScreenState extends State<SendScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: const RoundedRectangleBorder(borderRadius: AppTokens.radius),
-        title: const Text('Share with gaps?'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.warning_amber, color: AppTokens.warning),
+            SizedBox(width: 8),
+            Flexible(child: Text('Share with gaps?')),
+          ],
+        ),
         content: Text('Items missing or to check: $count.'),
         actions: [
           TextButton(
@@ -108,27 +115,6 @@ class _SendScreenState extends State<SendScreen> {
     setState(() => _outcome = null);
   }
 
-  String _issueText(ValidationIssue issue, Referral referral) {
-    final id = issue.entryId;
-    if (id == null) return issue.message;
-    final entry = referral.entries.firstWhere((entry) => entry.id == id);
-    final name = entry.description.trim().isEmpty ? 'Entry' : entry.description.trim();
-    return '$name: ${issue.message}';
-  }
-
-  Widget _panel({required Widget child, double borderWidth = 1}) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppTokens.surface,
-          border: Border.all(
-            color: borderWidth > 1 ? AppTokens.text : AppTokens.border,
-            width: borderWidth,
-          ),
-          borderRadius: AppTokens.radius,
-        ),
-        child: child,
-      );
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Review and send')),
@@ -155,62 +141,30 @@ class _SendScreenState extends State<SendScreen> {
                     SaveErrorBanner(store: widget.store),
                     const StepHeader(step: 3, title: 'Check the handover'),
                     if (issues.isNotEmpty) ...[
-                      _panel(
-                        borderWidth: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Missing or to check',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                            ),
-                            for (final issue in issues)
-                              Text(
-                                '- ${_issueText(issue, referral)}',
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                            if (referral.urgent)
-                              const Text(
-                                'You can still share now.',
-                                style: TextStyle(color: AppTokens.muted, fontSize: 16),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                      _IssuesPanel(referral: referral, issues: issues),
+                      const SizedBox(height: 16),
                     ],
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        BigButton(
+                        _CompactAction(
+                          icon: Icons.person_outline,
                           label: 'Edit patient',
-                          secondary: true,
-                          expand: false,
                           // go, not push: a second copy of a form would hold stale values.
                           onPressed: () =>
                               context.go('/referral/${widget.referralId}/patient'),
                         ),
-                        BigButton(
+                        _CompactAction(
+                          icon: Icons.medical_services_outlined,
                           label: 'Edit care',
-                          secondary: true,
-                          expand: false,
                           onPressed: () =>
                               context.go('/referral/${widget.referralId}/care'),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    _panel(
-                      child: SelectableText(
-                        buildHandover(referral),
-                        style: const TextStyle(
-                          color: AppTokens.text,
-                          fontFamily: AppTokens.fontMono,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
+                    _HandoverPreview(text: buildHandover(referral)),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _phone,
@@ -218,43 +172,59 @@ class _SendScreenState extends State<SendScreen> {
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: 'Receiving WhatsApp number',
+                        prefixIcon: Icon(Icons.chat_bubble_outline),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      usesWhatsApp
-                          ? 'This contains patient details. Check the number.'
-                          : 'No usable number. The share menu will open instead.',
-                      style: const TextStyle(color: AppTokens.muted, fontSize: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline, color: AppTokens.muted, size: 16),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            usesWhatsApp
+                                ? 'This contains patient details. Check the number.'
+                                : 'No usable number. The share menu will open instead.',
+                            style: const TextStyle(color: AppTokens.muted, fontSize: 13),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
-                    BigButton(
-                      label: referral.urgent ? 'Share urgent handover' : 'Share handover',
-                      onPressed: _busy ? null : _share,
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _busy ? null : _share,
+                        icon: const Icon(Icons.send),
+                        label: Text(
+                          referral.urgent ? 'Share urgent handover' : 'Share handover',
+                        ),
+                      ),
                     ),
                     if (outcome != null) ...[
-                      const SizedBox(height: 12),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          outcome.message,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      const SizedBox(height: 16),
+                      _OutcomeBanner(outcome: outcome),
+                    ],
+                    if (referral.status == ReferralStatus.shared) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _markUnsent,
+                          icon: const Icon(Icons.undo),
+                          label: const Text('Not sent: move to unfinished'),
                         ),
                       ),
                     ],
-                    if (referral.status == ReferralStatus.shared) ...[
-                      const SizedBox(height: 12),
-                      BigButton(
-                        label: 'Not sent: move to unfinished',
-                        secondary: true,
-                        onPressed: _busy ? null : _markUnsent,
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.go('/'),
+                        icon: const Icon(Icons.inbox_outlined),
+                        label: const Text('All referrals'),
                       ),
-                    ],
-                    const SizedBox(height: 12),
-                    BigButton(
-                      label: 'All referrals',
-                      secondary: true,
-                      onPressed: () => context.go('/'),
                     ),
                   ],
                 ),
@@ -263,4 +233,177 @@ class _SendScreenState extends State<SendScreen> {
           ),
         ),
       );
+}
+
+class _CompactAction extends StatelessWidget {
+  const _CompactAction({required this.icon, required this.label, required this.onPressed});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(AppTokens.touchTarget, AppTokens.touchTarget),
+          shape: const RoundedRectangleBorder(borderRadius: AppTokens.radius),
+        ),
+      );
+}
+
+class _IssuesPanel extends StatelessWidget {
+  const _IssuesPanel({required this.referral, required this.issues});
+
+  final Referral referral;
+  final List<ValidationIssue> issues;
+
+  String _issueText(ValidationIssue issue) {
+    final id = issue.entryId;
+    if (id == null) return issue.message;
+    final entry = referral.entries.firstWhere((entry) => entry.id == id);
+    final name = entry.description.trim().isEmpty ? 'Entry' : entry.description.trim();
+    return '$name: ${issue.message}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTokens.warning.withOpacity(0.12),
+          border: Border.all(color: AppTokens.warning),
+          borderRadius: AppTokens.radius,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.warning_amber, color: AppTokens.warning, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Missing or to check (${issues.length})',
+                    style: TextStyle(
+                      fontFamily: AppTokens.fontDisplay,
+                      color: AppTokens.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final issue in issues)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '- ${_issueText(issue)}',
+                  style: const TextStyle(color: AppTokens.text, fontSize: 15),
+                ),
+              ),
+            if (referral.urgent) ...[
+              const SizedBox(height: 4),
+              const Text(
+                'You can still share now.',
+                style: TextStyle(color: AppTokens.muted, fontSize: 15),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
+class _HandoverPreview extends StatelessWidget {
+  const _HandoverPreview({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTokens.surface,
+          border: Border.all(color: AppTokens.border),
+          borderRadius: AppTokens.radius,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.description_outlined, color: AppTokens.muted, size: 16),
+                SizedBox(width: 4),
+                Text(
+                  'HANDOVER TEXT',
+                  style: TextStyle(
+                    color: AppTokens.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              text,
+              style: TextStyle(
+                color: AppTokens.text,
+                fontFamily: AppTokens.fontMono,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _OutcomeBanner extends StatelessWidget {
+  const _OutcomeBanner({required this.outcome});
+
+  final ShareOutcome outcome;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (outcome) {
+      ShareOutcome.whatsAppOpened || ShareOutcome.shareSheetUsed => (
+          Icons.check_circle,
+          AppTokens.success,
+        ),
+      ShareOutcome.copied => (Icons.info, AppTokens.warning),
+      ShareOutcome.cancelled => (Icons.info_outline, AppTokens.muted),
+      ShareOutcome.failed => (Icons.error, AppTokens.danger),
+    };
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.12),
+            borderRadius: AppTokens.radius,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  outcome.message,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

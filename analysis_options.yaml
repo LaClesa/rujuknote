@@ -9,6 +9,8 @@ analyzer:
     - build/**
     - dist/**
     - node_modules/**
+    - android/**
+    - web/**
 
 linter:
   rules:

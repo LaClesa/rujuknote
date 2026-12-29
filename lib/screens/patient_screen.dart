@@ -106,7 +106,7 @@ class _PatientScreenState extends State<PatientScreen> {
     TextCapitalization capitalization = TextCapitalization.sentences,
   }) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 16),
         child: TextField(
           controller: controller,
           onChanged: _save,
@@ -124,6 +124,44 @@ class _PatientScreenState extends State<PatientScreen> {
         ),
       );
 
+  Widget _section({
+    required IconData icon,
+    required String title,
+    required List<Widget> children,
+    Color? tint,
+  }) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTokens.surface,
+          border: Border.all(color: AppTokens.border),
+          borderRadius: AppTokens.radius,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: tint ?? AppTokens.muted),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: AppTokens.fontDisplay,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: tint ?? AppTokens.text,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ...children,
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final urgent = widget.store.byId(widget.referralId)?.urgent ?? false;
@@ -137,23 +175,87 @@ class _PatientScreenState extends State<PatientScreen> {
             children: [
               SaveErrorBanner(store: widget.store),
               const StepHeader(step: 1, title: 'Patient and reason'),
-              _field(_name, 'Patient name', capitalization: TextCapitalization.words),
-              _field(_age, 'Age in years', digits: 3),
-              _field(_reason, 'Reason for referral', maxLines: 4),
-              _field(_destination, 'Referring to (hospital)',
-                  capitalization: TextCapitalization.words),
-              _field(_weeks, 'Gestation in weeks', digits: 2),
-              _field(_gravida, 'Gravida', digits: 2),
-              _field(_para, 'Para', digits: 2),
-              _field(_abortus, 'Abortus', digits: 2),
-              _field(_allergies, 'Allergies (write none only if asked and none)',
-                  maxLines: 3),
-              _field(_identifier, 'Record or national ID number',
-                  capitalization: TextCapitalization.none),
-              _field(_facility, 'Referring facility',
-                  capitalization: TextCapitalization.words),
-              _field(_clinician, 'Referred by', capitalization: TextCapitalization.words),
-              const SizedBox(height: 8),
+              if (urgent) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppTokens.danger.withOpacity(0.12),
+                    borderRadius: AppTokens.radius,
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.priority_high, size: 18, color: AppTokens.danger),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Urgent referral: complete the essentials, then send without waiting.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppTokens.danger,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              _section(
+                icon: Icons.person_outline,
+                title: 'Patient',
+                children: [
+                  _field(_name, 'Patient name', capitalization: TextCapitalization.words),
+                  _field(_age, 'Age in years', digits: 3),
+                ],
+              ),
+              _section(
+                icon: Icons.local_hospital_outlined,
+                title: 'Referral',
+                children: [
+                  _field(_reason, 'Reason for referral', maxLines: 4),
+                  _field(_destination, 'Referring to (hospital)',
+                      capitalization: TextCapitalization.words),
+                ],
+              ),
+              _section(
+                icon: Icons.pregnant_woman,
+                title: 'Obstetric history',
+                children: [
+                  _field(_weeks, 'Gestation in weeks', digits: 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _field(_gravida, 'Gravida', digits: 2)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _field(_para, 'Para', digits: 2)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _field(_abortus, 'Abortus', digits: 2)),
+                    ],
+                  ),
+                ],
+              ),
+              _section(
+                icon: Icons.warning_amber_outlined,
+                title: 'Allergies',
+                tint: AppTokens.warning,
+                children: [
+                  _field(_allergies, 'Allergies (write none only if asked and none)',
+                      maxLines: 3),
+                ],
+              ),
+              _section(
+                icon: Icons.badge_outlined,
+                title: 'Referring source',
+                children: [
+                  _field(_identifier, 'Record or national ID number',
+                      capitalization: TextCapitalization.none),
+                  _field(_facility, 'Referring facility',
+                      capitalization: TextCapitalization.words),
+                  _field(_clinician, 'Referred by', capitalization: TextCapitalization.words),
+                ],
+              ),
               BigButton(
                 label: 'Next: care given',
                 onPressed: () => context.push('/referral/${widget.referralId}/care'),

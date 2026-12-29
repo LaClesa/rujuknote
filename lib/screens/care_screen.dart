@@ -132,7 +132,13 @@ class _CareScreenState extends State<CareScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: const RoundedRectangleBorder(borderRadius: AppTokens.radius),
-        title: const Text('Withdraw this entry?'),
+        title: const Row(
+          children: [
+            Icon(Icons.delete_outline, color: AppTokens.danger, size: 20),
+            SizedBox(width: 8),
+            Expanded(child: Text('Withdraw this entry?')),
+          ],
+        ),
         content: Text(
           '${entry.description}. It will be left out of the handover. '
           'Use this only for something recorded by mistake.',
@@ -164,7 +170,13 @@ class _CareScreenState extends State<CareScreen> {
         context: context,
         builder: (context) => AlertDialog(
           shape: const RoundedRectangleBorder(borderRadius: AppTokens.radius),
-          title: const Text('This entry is not saved'),
+          title: const Row(
+            children: [
+              Icon(Icons.edit_note, color: AppTokens.warning, size: 20),
+              SizedBox(width: 8),
+              Expanded(child: Text('This entry is not saved')),
+            ],
+          ),
           content: const Text('What you typed is not yet part of the record.'),
           actions: [
             TextButton(
@@ -209,7 +221,7 @@ class _CareScreenState extends State<CareScreen> {
         child: BigButton(
           label: label,
           secondary: _kind != kind,
-          expand: false,
+          expand: true,
           onPressed: () => setState(() => _kind = kind),
         ),
       );
@@ -221,7 +233,7 @@ class _CareScreenState extends State<CareScreen> {
     int maxLines = 1,
   }) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 16),
         child: TextField(
           controller: controller,
           minLines: 1,
@@ -233,38 +245,75 @@ class _CareScreenState extends State<CareScreen> {
 
   Widget _entryCard(CareEntry entry) {
     final occurred = entry.occurredAt;
+    final isIntervention = entry.kind == CareKind.intervention;
+    final occurredMs = occurred == null ? null : parseLocalDateTime(occurred);
+    final recordedMs = parseLocalDateTime(entry.recordedAt);
+    final isLate = occurredMs != null &&
+        recordedMs != null &&
+        recordedMs - occurredMs >= lateEntryMinutes * 60000;
+    final isCorrected = entry.replacesId != null;
+    final isBeingEdited = _editing?.id == entry.id;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTokens.surface,
-        border: Border.all(color: AppTokens.border),
+        border: Border.all(color: isBeingEdited ? AppTokens.accent : AppTokens.border),
         borderRadius: AppTokens.radius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            occurred == null ? 'Time not known' : formatDisplayTime(occurred),
-            style: const TextStyle(fontFamily: AppTokens.fontMono, fontSize: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  occurred == null ? 'Time not known' : formatDisplayTime(occurred),
+                  style: TextStyle(
+                    fontFamily: AppTokens.fontMono,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppTokens.text,
+                  ),
+                ),
+              ),
+              _pill(
+                icon: isIntervention ? Icons.medical_services_outlined : Icons.visibility_outlined,
+                label: isIntervention ? 'Intervention' : 'Observation',
+                color: isIntervention ? AppTokens.accent : AppTokens.muted,
+              ),
+            ],
           ),
-          Text(
-            entry.kind == CareKind.intervention ? 'Intervention' : 'Observation',
-            style: const TextStyle(color: AppTokens.muted, fontSize: 14),
-          ),
-          Text(entry.description, style: const TextStyle(fontSize: 18)),
-          if (entry.kind == CareKind.intervention)
-            Text(
-              'Dose: ${entry.dose.isEmpty ? 'not recorded' : entry.dose}. '
-              'Route: ${entry.route.isEmpty ? 'not recorded' : entry.route}.',
-              style: const TextStyle(fontSize: 16),
-            ),
           const SizedBox(height: 8),
-          if (_editing?.id == entry.id)
-            const Text(
-              'Being corrected above',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            )
+          Text(entry.description, style: const TextStyle(fontSize: 18, color: AppTokens.text)),
+          if (isIntervention) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Dose: ${entry.dose.isEmpty ? 'not recorded' : entry.dose}  \u00b7  '
+              'Route: ${entry.route.isEmpty ? 'not recorded' : entry.route}',
+              style: const TextStyle(fontSize: 15, color: AppTokens.muted),
+            ),
+          ],
+          if (occurred == null || isLate || isCorrected) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (occurred == null)
+                  _pill(icon: Icons.help_outline, label: 'Time not known', color: AppTokens.warning),
+                if (isLate)
+                  _pill(icon: Icons.schedule, label: 'Entered later', color: AppTokens.warning),
+                if (isCorrected)
+                  _pill(icon: Icons.history_edu, label: 'Corrected entry', color: AppTokens.accent),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (isBeingEdited)
+            _pill(icon: Icons.edit, label: 'Being corrected above', color: AppTokens.accent)
           else
             Wrap(
               spacing: 8,
@@ -307,52 +356,104 @@ class _CareScreenState extends State<CareScreen> {
                 children: [
                   SaveErrorBanner(store: widget.store),
                   const StepHeader(step: 2, title: 'What was seen and done'),
-                  if (_editing != null) ...[
-                    const Text(
-                      'Correcting an entry. The original is kept on this phone.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTokens.surface,
+                      border: Border.all(color: AppTokens.border),
+                      borderRadius: AppTokens.radius,
                     ),
-                    const SizedBox(height: 8),
-                  ],
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _kindButton(CareKind.intervention, 'Intervention'),
-                      _kindButton(CareKind.observation, 'Observation'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _field(
-                    _description,
-                    _kind == CareKind.intervention
-                        ? 'What was done or given'
-                        : 'What was seen, with reading',
-                    error: _descriptionError,
-                    maxLines: 4,
-                  ),
-                  if (_kind == CareKind.intervention) ...[
-                    _field(_dose, 'Dose'),
-                    _field(_route, 'Route (for example IM, IV, oral)'),
-                  ],
-                  TimePickerField(
-                    label: 'When it happened',
-                    value: _occurredAt,
-                    onChanged: (value) => setState(() => _occurredAt = value),
-                  ),
-                  const SizedBox(height: 16),
-                  BigButton(
-                    label: _editing == null ? 'Add to record' : 'Save correction',
-                    onPressed: _commit,
-                  ),
-                  if (_editing != null) ...[
-                    const SizedBox(height: 8),
-                    BigButton(
-                      label: 'Cancel correction',
-                      secondary: true,
-                      onPressed: _clearForm,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _editing == null ? Icons.add_circle_outline : Icons.edit_note,
+                              size: 18,
+                              color: AppTokens.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _editing == null ? 'Add an entry' : 'Correct entry',
+                              style: TextStyle(
+                                fontFamily: AppTokens.fontDisplay,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppTokens.text,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_editing != null) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppTokens.warning.withOpacity(0.12),
+                              borderRadius: AppTokens.radius,
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.info_outline, size: 16, color: AppTokens.warning),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Correcting an entry. The original is kept on this phone.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTokens.warning,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(child: _kindButton(CareKind.intervention, 'Intervention')),
+                            const SizedBox(width: 8),
+                            Expanded(child: _kindButton(CareKind.observation, 'Observation')),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _field(
+                          _description,
+                          _kind == CareKind.intervention
+                              ? 'What was done or given'
+                              : 'What was seen, with reading',
+                          error: _descriptionError,
+                          maxLines: 4,
+                        ),
+                        if (_kind == CareKind.intervention) ...[
+                          _field(_dose, 'Dose'),
+                          _field(_route, 'Route (for example IM, IV, oral)'),
+                        ],
+                        TimePickerField(
+                          label: 'When it happened',
+                          value: _occurredAt,
+                          onChanged: (value) => setState(() => _occurredAt = value),
+                        ),
+                        const SizedBox(height: 16),
+                        BigButton(
+                          label: _editing == null ? 'Add to record' : 'Save correction',
+                          onPressed: _commit,
+                        ),
+                        if (_editing != null) ...[
+                          const SizedBox(height: 8),
+                          BigButton(
+                            label: 'Cancel correction',
+                            secondary: true,
+                            onPressed: _clearForm,
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 24),
                   ListenableBuilder(
                     listenable: widget.store,
@@ -362,8 +463,52 @@ class _CareScreenState extends State<CareScreen> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (entries.isEmpty) const Text('Nothing recorded yet.'),
-                          for (final entry in entries) _entryCard(entry),
+                          Row(
+                            children: [
+                              const Icon(Icons.history, size: 18, color: AppTokens.muted),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Care given so far',
+                                style: TextStyle(
+                                  fontFamily: AppTokens.fontDisplay,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTokens.text,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                entries.length == 1 ? '1 entry' : '${entries.length} entries',
+                                style: TextStyle(
+                                  fontFamily: AppTokens.fontMono,
+                                  fontSize: 13,
+                                  color: AppTokens.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          if (entries.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: AppTokens.surface,
+                                border: Border.all(color: AppTokens.border),
+                                borderRadius: AppTokens.radius,
+                              ),
+                              child: const Column(
+                                children: [
+                                  Icon(Icons.inbox_outlined, color: AppTokens.muted, size: 32),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Nothing recorded yet.',
+                                    style: TextStyle(color: AppTokens.muted, fontSize: 15),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            for (final entry in entries) _entryCard(entry),
                         ],
                       );
                     },
@@ -381,3 +526,27 @@ class _CareScreenState extends State<CareScreen> {
         ),
       );
 }
+
+Widget _pill({required IconData icon, required String label, required Color color}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: AppTokens.radius,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: AppTokens.fontBody,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
